@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>BEARTYB — видео-соцсеть</title>
+    <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+        }
+        body {
+            background-color: #0a0a0a;
+            color: #e0e0e0;
+        }
+        .app {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 56px;
+            background-color: #000000;
+            border-bottom: 1px solid #FF6B00;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            z-index: 100;
+        }
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #FF8C00;
+        }
+        .search-container {
+            flex: 1;
+            max-width: 500px;
+            margin: 0 12px;
+            display: flex;
+        }
+        .search-input {
+            width: 100%;
+            padding: 8px 12px;
+            background: #121212;
+            border: 1px solid #333;
+            border-radius: 40px 0 0 40px;
+            color: white;
+            outline: none;
+            font-size: 0.9rem;
+        }
+        .search-btn {
+            background: #222;
+            border: 1px solid #333;
+            border-left: none;
+            border-radius: 0 40px 40px 0;
+            padding: 0 14px;
+            color: white;
+            cursor: pointer;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            background-color: #FF6B00;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            background-size: cover;
+            background-position: center;
+        }
+        .main-layout {
+            display: flex;
+            margin-top: 56px;
+            height: calc(100vh - 56px);
+        }
+        /* Desktop sidebar */
+        .sidebar {
+            width: 240px;
+            background-color: #000000;
+            border-right: 1px solid #2c2c2c;
+            overflow-y: auto;
+            padding: 12px 0;
+            flex-shrink: 0;
+        }
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 10px 20px;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #ddd;
+            font-size: 0.95rem;
+        }
+        .sidebar-item:hover {
+            background-color: #272727;
+        }
+        .sidebar-item.active {
+            background-color: #3a3a3a;
+            color: #FF8C00;
+            font-weight: 500;
+        }
+        .content-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        .videos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 24px;
+        }
+        /* Mobile bottom bar */
+        .mobile-bottom-bar {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #000000;
+            border-top: 1px solid #FF6B00;
+            padding: 8px 12px;
+            justify-content: space-around;
+            z-index: 100;
+        }
+        .mobile-nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: #aaa;
+            font-size: 0.7rem;
+            cursor: pointer;
+            padding: 6px 0;
+            flex: 1;
+            text-align: center;
+            transition: 0.1s;
+        }
+        .mobile-nav-item.active {
+            color: #FF8C00;
+            font-weight: bold;
+        }
+        .mobile-nav-icon {
+            font-size: 1.5rem;
+        }
+        /* Mobile mode specific */
+        body.mobile-mode .sidebar {
+            display: none !important;
+        }
+        body.mobile-mode .mobile-bottom-bar {
+            display: flex;
+        }
+        body.mobile-mode .main-layout {
+            margin-bottom: 64px;
+            height: calc(100vh - 56px - 64px);
+        }
+        body.mobile-mode .content-area {
+            padding: 16px 12px;
+        }
+        body.mobile-mode .videos-grid {
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+        body.mobile-mode .video-card .video-title {
+            font-size: 1rem;
+        }
+        body.mobile-mode .video-card .video-channel {
+            font-size: 0.85rem;
+        }
+        /* Общие стили */
+        .video-card {
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .thumbnail {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background-color: #1a1a1a;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid #333;
+            position: relative;
+        }
+        .thumbnail img, .thumbnail video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .video-details {
+            margin-top: 8px;
+            display: flex;
+            gap: 12px;
+        }
+        .channel-icon {
+            width: 40px;
+            height: 40px;
+            background-color: #FF6B00;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            background-size: cover;
+            background-position: center;
+            flex-shrink: 0;
+        }
+        .video-meta {
+            flex: 1;
+        }
+        .video-title {
+            font-weight: 500;
+            font-size: 0.9rem;
+            margin-bottom: 4px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .video-channel, .video-stats {
+            font-size: 0.75rem;
+            color: #aaa;
+        }
+        /* Аутентификация — мобильно-дружественная */
+        .auth-container {
+            max-width: 480px;
+            width: 90%;
+            margin: 20px auto;
+            background: #121212;
+            border-radius: 32px;
+            padding: 32px 24px;
+            border: 1px solid #FF6B00;
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        }
+        .auth-container input {
+            width: 100%;
+            padding: 14px 16px;
+            margin: 20px 0 12px;
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 48px;
+            color: white;
+            font-size: 1rem;
+        }
+        .auth-container button {
+            background: #FF6B00;
+            border: none;
+            padding: 14px 24px;
+            border-radius: 48px;
+            font-weight: bold;
+            cursor: pointer;
+            color: black;
+            font-size: 1rem;
+            width: 100%;
+            transition: 0.1s;
+        }
+        .auth-container button:active {
+            transform: scale(0.97);
+        }
+        .auth-container .logo {
+            font-size: 2.2rem;
+            margin-bottom: 8px;
+        }
+        /* Для очень маленьких экранов */
+        @media (max-width: 550px) {
+            .auth-container {
+                width: 92%;
+                padding: 24px 18px;
+                margin: 30px auto;
+            }
+            .auth-container input {
+                padding: 12px 14px;
+            }
+        }
+        .upload-form, .profile-container, .playlists-manager {
+            max-width: 700px;
+            margin: 20px auto;
+            background: #121212;
+            border-radius: 24px;
+            padding: 24px;
+            border: 1px solid #FF6B00;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 16px;
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 20px;
+            color: white;
+        }
+        button {
+            background: #FF6B00;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            color: black;
+        }
+        .error-msg { color: #ff884d; margin-top: 8px; font-size: 0.8rem; }
+        .file-label {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-bottom: 4px;
+            display: block;
+        }
+        .video-page { max-width: 1000px; margin: 0 auto; }
+        .video-player video { width: 100%; max-height: 70vh; border-radius: 20px; background: black; }
+        .video-actions { display: flex; gap: 12px; margin: 16px 0; flex-wrap: wrap; }
+        .like-btn, .subscribe-btn, .playlist-select {
+            background: #2c2c2c;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 40px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        .like-btn.liked { background: #FF6B00; color: black; }
+        .subscribe-btn.subscribed { background: #FF6B00; color: black; }
+        .comments-section { margin-top: 24px; }
+        .comment-item { margin-bottom: 12px; border-bottom: 1px solid #2c2c2c; padding: 8px 0; }
+        .shorts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+        }
+        .short-card {
+            background: #0c0c0c;
+            border-radius: 20px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .short-card video {
+            width: 100%;
+            aspect-ratio: 9 / 16;
+            object-fit: cover;
+        }
+        @media (max-width: 700px) {
+            .sidebar { width: 72px; }
+            .sidebar-item span:last-child { display: none; }
+            .sidebar-item { justify-content: center; padding: 12px 0; }
+        }
+        .playlist-item {
+            background: #1a1a1a;
+            margin: 8px 0;
+            padding: 10px;
+            border-radius: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .create-playlist-form {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        .create-playlist-form input {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        .small-btn {
+            padding: 6px 12px;
+            font-size: 0.8rem;
+        }
+        .progress-bar {
+            background: #333;
+            border-radius: 40px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: #FF6B00;
+            width: 0%;
+            height: 6px;
+            transition: width 0.2s;
+        }
+        .avatar-upload {
+            margin-top: 12px;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="header" id="header" style="display: none;">
+        <div class="logo">BEARTYB</div>
+        <div class="search-container">
+            <input type="text" id="searchInput" class="search-input" placeholder="Поиск...">
+            <button id="searchBtn" class="search-btn">Найти</button>
+        </div>
+        <div class="header-right">
+            <span id="headerNick" style="font-size:0.9rem;"></span>
+            <div class="user-avatar" id="avatarBtn" style="background-color:#FF6B00;">B</div>
+            <button id="logoutBtn" style="background:#333; color:white; padding:4px 12px;">Выйти</button>
+        </div>
+    </div>
+    <div class="main-layout">
+        <div class="sidebar" id="sidebar"></div>
+        <div class="content-area" id="contentArea"></div>
+    </div>
+    <!-- Mobile bottom navigation -->
+    <div class="mobile-bottom-bar" id="mobileBottomBar">
+        <div class="mobile-nav-item" data-page="home">
+            <div class="mobile-nav-icon">🏠</div>
+            <span>Главная</span>
+        </div>
+        <div class="mobile-nav-item" data-page="subscriptions">
+            <div class="mobile-nav-icon">🔔</div>
+            <span>Подписки</span>
+        </div>
+        <div class="mobile-nav-item" data-page="shorts">
+            <div class="mobile-nav-icon">📱</div>
+            <span>Shorts</span>
+        </div>
+        <div class="mobile-nav-item" data-page="playlists">
+            <div class="mobile-nav-icon">📂</div>
+            <span>Плейлисты</span>
+        </div>
+        <div class="mobile-nav-item" data-page="profile">
+            <div class="mobile-nav-icon">👤</div>
+            <span>Профиль</span>
+        </div>
+        <div class="mobile-nav-item" data-page="upload">
+            <div class="mobile-nav-icon">➕</div>
+            <span>Загрузить</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // -------------------- Хранилище (IndexedDB для видеофайлов) --------------------
+    const DB_NAME = "BeartybDB";
+    const DB_VERSION = 1;
+    const STORE_VIDEO_FILES = "videoFiles";
+    const STORAGE_USERS = "beartyb_users_db";
+    const STORAGE_CURRENT = "beartyb_current_db";
+    const STORAGE_VIDEOS_META = "beartyb_videos_meta";
+    const STORAGE_PLAYLISTS = "beartyb_playlists_db";
+    const STORAGE_SUBSCRIPTIONS = "beartyb_subscriptions_db";
+    const STORAGE_MOBILE_MODE = "beartyb_mobile_mode";
+
+    let db = null;
+
+    function openIndexedDB() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => { db = request.result; resolve(db); };
+            request.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(STORE_VIDEO_FILES)) {
+                    db.createObjectStore(STORE_VIDEO_FILES, { keyPath: "id" });
+                }
+            };
+        });
+    }
+
+    async function saveVideoFile(id, blob) {
+        if (!db) await openIndexedDB();
+        const tx = db.transaction(STORE_VIDEO_FILES, "readwrite");
+        const store = tx.objectStore(STORE_VIDEO_FILES);
+        store.put({ id, blob });
+        return new Promise((resolve) => { tx.oncomplete = resolve; });
+    }
+
+    async function getVideoFile(id) {
+        if (!db) await openIndexedDB();
+        const tx = db.transaction(STORE_VIDEO_FILES, "readonly");
+        const store = tx.objectStore(STORE_VIDEO_FILES);
+        const request = store.get(id);
+        return new Promise((resolve) => { request.onsuccess = () => resolve(request.result?.blob); });
+    }
+
+    async function deleteVideoFile(id) {
+        if (!db) await openIndexedDB();
+        const tx = db.transaction(STORE_VIDEO_FILES, "readwrite");
+        tx.objectStore(STORE_VIDEO_FILES).delete(id);
+        return new Promise((resolve) => { tx.oncomplete = resolve; });
+    }
+
+    function getVideosMeta() { return JSON.parse(localStorage.getItem(STORAGE_VIDEOS_META) || '[]'); }
+    function saveVideosMeta(meta) { localStorage.setItem(STORAGE_VIDEOS_META, JSON.stringify(meta)); }
+    function getUsers() { return JSON.parse(localStorage.getItem(STORAGE_USERS) || '[]'); }
+    function saveUsers(users) { localStorage.setItem(STORAGE_USERS, JSON.stringify(users)); }
+    function getPlaylistsData() { return JSON.parse(localStorage.getItem(STORAGE_PLAYLISTS) || '{}'); }
+    function savePlaylistsData(data) { localStorage.setItem(STORAGE_PLAYLISTS, JSON.stringify(data)); }
+    function getSubscriptions() { return JSON.parse(localStorage.getItem(STORAGE_SUBSCRIPTIONS) || '{}'); }
+    function saveSubscriptions(subs) { localStorage.setItem(STORAGE_SUBSCRIPTIONS, JSON.stringify(subs)); }
+    function getMobileModePreference() { return localStorage.getItem(STORAGE_MOBILE_MODE) === 'true'; }
+    function setMobileModePreference(val) { localStorage.setItem(STORAGE_MOBILE_MODE, val); }
+
+    function getCurrentUser() {
+        const curr = localStorage.getItem(STORAGE_CURRENT);
+        if (!curr) return null;
+        return getUsers().find(u => u.username === curr);
+    }
+    function setCurrentUser(username) {
+        if (username) localStorage.setItem(STORAGE_CURRENT, username);
+        else localStorage.removeItem(STORAGE_CURRENT);
+    }
+
+    function loginOrCreateUser(usernameRaw) {
+        const username = usernameRaw.trim().toLowerCase();
+        if (!username) return null;
+        let users = getUsers();
+        let existing = users.find(u => u.username === username);
+        if (existing) {
+            setCurrentUser(existing.username);
+            return existing;
+        }
+        const newUser = {
+            username: username,
+            nickname: username,
+            avatar: null,
+            bio: "Люблю оранжевый цвет",
+            registeredAt: Date.now(),
+            myVideos: []
+        };
+        users.push(newUser);
+        saveUsers(users);
+        const allPlaylists = getPlaylistsData();
+        allPlaylists[username] = { "Избранное": [] };
+        savePlaylistsData(allPlaylists);
+        setCurrentUser(username);
+        return newUser;
+    }
+
+    function isSubscribedTo(channelUsername) {
+        const subs = getSubscriptions();
+        const user = getCurrentUser();
+        if (!user) return false;
+        return subs[user.username]?.includes(channelUsername) || false;
+    }
+    function toggleSubscribe(channelUsername) {
+        const user = getCurrentUser();
+        if (!user) return false;
+        const subs = getSubscriptions();
+        if (!subs[user.username]) subs[user.username] = [];
+        const idx = subs[user.username].indexOf(channelUsername);
+        if (idx === -1) subs[user.username].push(channelUsername);
+        else subs[user.username].splice(idx, 1);
+        saveSubscriptions(subs);
+        return idx === -1;
+    }
+    function getSubscribedVideos() {
+        const user = getCurrentUser();
+        if (!user) return [];
+        const subs = getSubscriptions();
+        const subscribedChannels = subs[user.username] || [];
+        const videos = getVideosMeta();
+        return videos.filter(v => subscribedChannels.includes(v.authorId));
+    }
+
+    function getUserPlaylists() {
+        const user = getCurrentUser();
+        if (!user) return {};
+        return getPlaylistsData()[user.username] || {};
+    }
+    function saveUserPlaylists(playlistsObj) {
+        const user = getCurrentUser();
+        if (!user) return;
+        const all = getPlaylistsData();
+        all[user.username] = playlistsObj;
+        savePlaylistsData(all);
+    }
+    function createPlaylist(playlistName) {
+        const playlists = getUserPlaylists();
+        if (playlists[playlistName]) return false;
+        playlists[playlistName] = [];
+        saveUserPlaylists(playlists);
+        return true;
+    }
+    function addToPlaylist(playlistName, videoId) {
+        const playlists = getUserPlaylists();
+        if (!playlists[playlistName]) return false;
+        if (!playlists[playlistName].includes(videoId)) {
+            playlists[playlistName].push(videoId);
+            saveUserPlaylists(playlists);
+            return true;
+        }
+        return false;
+    }
+
+    async function uploadVideo({ title, description, topic, isShort, videoFile, videoUrl, thumbnailFile }) {
+        const user = getCurrentUser();
+        if (!user) return false;
+        let videoBlob = null;
+        let directUrl = null;
+        if (videoFile) {
+            videoBlob = videoFile;
+        } else if (videoUrl && videoUrl.trim()) {
+            directUrl = videoUrl.trim();
+        } else {
+            throw new Error("Укажите видеофайл или ссылку");
+        }
+        let thumbBase64 = null;
+        if (thumbnailFile) {
+            thumbBase64 = await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.readAsDataURL(thumbnailFile);
+            });
+        }
+        const videoId = `vid_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+        if (videoBlob) {
+            await saveVideoFile(videoId, videoBlob);
+        }
+        const newVideoMeta = {
+            id: videoId,
+            title, description, topic,
+            authorId: user.username,
+            authorNick: user.nickname,
+            views: 0, likes: 0, likedBy: [],
+            comments: [],
+            uploadDate: Date.now(),
+            isShort: isShort,
+            hasBlob: !!videoBlob,
+            directUrl: directUrl,
+            thumbnail: thumbBase64
+        };
+        let videos = getVideosMeta();
+        videos.push(newVideoMeta);
+        saveVideosMeta(videos);
+        let users = getUsers();
+        const idx = users.findIndex(u => u.username === user.username);
+        if (idx !== -1) {
+            if (!users[idx].myVideos) users[idx].myVideos = [];
+            users[idx].myVideos.push(videoId);
+            saveUsers(users);
+        }
+        return true;
+    }
+
+    async function getVideoSrc(meta) {
+        if (meta.hasBlob) {
+            const blob = await getVideoFile(meta.id);
+            if (blob) return URL.createObjectURL(blob);
+        }
+        if (meta.directUrl) return meta.directUrl;
+        return null;
+    }
+
+    async function deleteVideo(videoId) {
+        const meta = getVideosMeta().find(v => v.id === videoId);
+        if (meta && meta.hasBlob) await deleteVideoFile(videoId);
+        const newMeta = getVideosMeta().filter(v => v.id !== videoId);
+        saveVideosMeta(newMeta);
+        const user = getCurrentUser();
+        if (user) {
+            let users = getUsers();
+            const uidx = users.findIndex(u => u.username === user.username);
+            if (uidx !== -1) users[uidx].myVideos = users[uidx].myVideos.filter(id => id !== videoId);
+            saveUsers(users);
+        }
+    }
+
+    function toggleLike(videoId) {
+        const user = getCurrentUser();
+        if (!user) return;
+        let videos = getVideosMeta();
+        const idx = videos.findIndex(v => v.id === videoId);
+        if (idx === -1) return;
+        if (!videos[idx].likedBy) videos[idx].likedBy = [];
+        const hasLiked = videos[idx].likedBy.includes(user.username);
+        if (hasLiked) {
+            videos[idx].likes--;
+            videos[idx].likedBy = videos[idx].likedBy.filter(u => u !== user.username);
+        } else {
+            videos[idx].likes++;
+            videos[idx].likedBy.push(user.username);
+        }
+        saveVideosMeta(videos);
+    }
+    function addComment(videoId, text) {
+        const user = getCurrentUser();
+        if (!user || !text.trim()) return;
+        let videos = getVideosMeta();
+        const idx = videos.findIndex(v => v.id === videoId);
+        if (idx === -1) return;
+        if (!videos[idx].comments) videos[idx].comments = [];
+        videos[idx].comments.push({ nick: user.nickname, text: text.trim(), date: Date.now() });
+        saveVideosMeta(videos);
+    }
+
+    // Базовые видео (включая "видео 1234")
+    const BASE_VIDEOS_META = [
+        { id: "demo1", title: "Добро пожаловать в BEARTYB", description: "Черно-оранжевый стиль", topic: "Обзор", authorId: "@bear_king", authorNick: "КорольМедведь", directUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4", views: 1240, likes: 67, comments: [], isShort: false, likedBy: [], hasBlob: false, thumbnail: null },
+        { id: "demo2", title: "Оранжевый дизайн — фишки", description: "Как создавался стиль", topic: "Дизайн", authorId: "@orange_fox", authorNick: "ОранжевыйЛис", directUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFunflies.mp4", views: 890, likes: 32, comments: [], isShort: false, likedBy: [], hasBlob: false, thumbnail: null },
+        { id: "demo3", title: "Медвежий рок концерт", description: "Живое выступление", topic: "Музыка", authorId: "@honey_badger", authorNick: "МедовыйБарсук", directUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4", views: 2340, likes: 128, comments: [], isShort: false, likedBy: [], hasBlob: false, thumbnail: null },
+        { id: "video1234", title: "видео 1234", description: "Классическое тестовое видео", topic: "Развлечения", authorId: "@beartyb", authorNick: "BEARTYB", directUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4", views: 567, likes: 23, comments: [], isShort: false, likedBy: [], hasBlob: false, thumbnail: null }
+    ];
+
+    async function initBaseVideos() {
+        let current = getVideosMeta();
+        let needSave = false;
+        for (let base of BASE_VIDEOS_META) {
+            if (!current.find(v => v.id === base.id)) {
+                current.push(base);
+                needSave = true;
+            }
+        }
+        if (needSave) saveVideosMeta(current);
+    }
+
+    let fuseIndex = null;
+    function rebuildSearchIndex() {
+        fuseIndex = new Fuse(getVideosMeta(), { keys: ['title', 'description', 'topic', 'authorNick'], threshold: 0.4, ignoreLocation: true });
+    }
+    function searchVideos(query) {
+        if (!query.trim()) return getVideosMeta();
+        if (!fuseIndex) rebuildSearchIndex();
+        return fuseIndex.search(query).map(r => r.item);
+    }
+
+    // ----- Управление мобильным режимом -----
+    let isMobileMode = false;
+    function applyMobileMode(force) {
+        const wasMobile = isMobileMode;
+        let shouldBeMobile = (force !== undefined) ? force : (window.innerWidth < 768);
+        // При неавторизованном пользователе не сохраняем предпочтение, но визуально не мешаем
+        if (getCurrentUser()) {
+            if (shouldBeMobile !== getMobileModePreference()) setMobileModePreference(shouldBeMobile);
+        }
+        isMobileMode = shouldBeMobile;
+        if (isMobileMode) document.body.classList.add('mobile-mode');
+        else document.body.classList.remove('mobile-mode');
+        if (getCurrentUser()) {
+            renderSidebarAndMobileNav();
+            if (currentPage) navigateTo(currentPage, currentVideoId);
+        }
+    }
+
+    function renderSidebarAndMobileNav() {
+        const sidebar = document.getElementById('sidebar');
+        const mobileBar = document.getElementById('mobileBottomBar');
+        if (!getCurrentUser()) return;
+        if (!isMobileMode) {
+            sidebar.style.display = 'block';
+            sidebar.innerHTML = `
+                <div class="sidebar-item ${currentPage === 'home' ? 'active' : ''}" data-page="home">🏠 Главная</div>
+                <div class="sidebar-item ${currentPage === 'subscriptions' ? 'active' : ''}" data-page="subscriptions">🔔 Подписки</div>
+                <div class="sidebar-item ${currentPage === 'shorts' ? 'active' : ''}" data-page="shorts">📱 Shorts</div>
+                <div class="sidebar-item ${currentPage === 'playlists' ? 'active' : ''}" data-page="playlists">📂 Плейлисты</div>
+                <div class="sidebar-item ${currentPage === 'live' ? 'active' : ''}" data-page="live">📡 Эфиры</div>
+                <div class="sidebar-item ${currentPage === 'profile' ? 'active' : ''}" data-page="profile">👤 Профиль</div>
+                <div class="sidebar-item ${currentPage === 'upload' ? 'active' : ''}" data-page="upload">📤 Загрузить</div>
+            `;
+            document.querySelectorAll('.sidebar-item').forEach(item => {
+                item.addEventListener('click', () => navigateTo(item.dataset.page));
+            });
+        } else {
+            sidebar.style.display = 'none';
+            document.querySelectorAll('.mobile-nav-item').forEach(item => {
+                const page = item.dataset.page;
+                if (page === currentPage) item.classList.add('active');
+                else item.classList.remove('active');
+                item.removeEventListener('click', mobileNavHandler);
+                item.addEventListener('click', mobileNavHandler);
+            });
+        }
+    }
+
+    function mobileNavHandler(e) {
+        const page = this.dataset.page;
+        if (page) navigateTo(page);
+    }
+
+    let currentPage = 'home';
+    let currentVideoId = null;
+    let lastSearchQuery = '';
+
+    async function navigateTo(page, videoId = null) {
+        currentPage = page;
+        currentVideoId = videoId;
+        renderSidebarAndMobileNav();
+        if (page === 'home') await renderHome();
+        else if (page === 'subscriptions') await renderHome(true);
+        else if (page === 'shorts') await renderShorts();
+        else if (page === 'playlists') renderPlaylistsManager();
+        else if (page === 'live') renderLive();
+        else if (page === 'profile') renderProfile();
+        else if (page === 'upload') renderUpload();
+        else if (page === 'watch' && videoId) await renderWatch(videoId);
+        else if (page === 'search') await renderSearchResults(lastSearchQuery);
+    }
+
+    async function renderHome(isSubFeed = false) {
+        let videos = getVideosMeta().filter(v => !v.isShort);
+        if (isSubFeed) videos = videos.filter(v => isSubscribedTo(v.authorId));
+        const content = document.getElementById('contentArea');
+        content.innerHTML = `<div class="videos-grid" id="videosGrid"></div>`;
+        const grid = document.getElementById('videosGrid');
+        if (videos.length === 0) { grid.innerHTML = '<p>Нет видео.</p>'; return; }
+        for (let video of videos) {
+            const card = document.createElement('div');
+            card.className = 'video-card';
+            let thumbHtml = '';
+            if (video.thumbnail) thumbHtml = `<img src="${video.thumbnail}">`;
+            else if (video.directUrl) thumbHtml = `<video src="${video.directUrl}" preload="metadata"></video>`;
+            else thumbHtml = `<div style="background:#FF6B20; display:flex; align-items:center; justify-content:center; height:100%;">🎬</div>`;
+            const channelUser = getUsers().find(u => u.username === video.authorId);
+            const avatarStyle = channelUser && channelUser.avatar ? `background-image:url('${channelUser.avatar}'); background-size:cover;` : `background-color:#FF6B00;`;
+            card.innerHTML = `
+                <div class="thumbnail">${thumbHtml}</div>
+                <div class="video-details">
+                    <div class="channel-icon" style="${avatarStyle}">${channelUser && !channelUser.avatar ? (video.authorNick[0] || 'B') : ''}</div>
+                    <div class="video-meta">
+                        <div class="video-title">${escapeHtml(video.title)}</div>
+                        <div class="video-channel">${escapeHtml(video.authorNick)}</div>
+                        <div class="video-stats">${video.views || 0} просмотров</div>
+                    </div>
+                </div>
+            `;
+            card.addEventListener('click', () => navigateTo('watch', video.id));
+            grid.appendChild(card);
+        }
+    }
+
+    async function renderWatch(videoId) {
+        const video = getVideosMeta().find(v => v.id === videoId);
+        if (!video) { await renderHome(); return; }
+        const user = getCurrentUser();
+        const isLiked = video.likedBy?.includes(user.username) || false;
+        const isSubscribed = isSubscribedTo(video.authorId);
+        const playlists = getUserPlaylists();
+        const content = document.getElementById('contentArea');
+        let videoSrc = null;
+        if (video.hasBlob) videoSrc = await getVideoSrc(video);
+        else if (video.directUrl) videoSrc = video.directUrl;
+        content.innerHTML = `
+            <div class="video-page">
+                <div class="video-player">${videoSrc ? `<video controls autoplay src="${videoSrc}"></video>` : '<div style="background:#111; padding:40px; text-align:center;">Видео недоступно</div>'}</div>
+                <div class="video-info">
+                    <h1>${escapeHtml(video.title)}</h1>
+                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap;">
+                        <div><strong>${escapeHtml(video.authorNick)}</strong> • ${new Date(video.uploadDate).toLocaleDateString()}</div>
+                        <div class="video-actions">
+                            <button class="like-btn ${isLiked ? 'liked' : ''}" id="likeBtn">👍 ${video.likes || 0}</button>
+                            <button class="subscribe-btn ${isSubscribed ? 'subscribed' : ''}" id="subscribeBtn">${isSubscribed ? '✅ Отписаться' : '🔔 Подписаться'}</button>
+                            <select id="playlistSelect" class="playlist-select"><option value="">➕ Плейлист</option>${Object.keys(playlists).map(name => `<option value="${name}">${escapeHtml(name)}</option>`).join('')}</select>
+                        </div>
+                    </div>
+                    <p><strong>Тема:</strong> ${escapeHtml(video.topic)}</p>
+                    <p>${escapeHtml(video.description || 'Нет описания')}</p>
+                </div>
+                <div class="comments-section">
+                    <h3>Комментарии</h3>
+                    <div id="commentsList"></div>
+                    <div style="margin-top:16px;"><input type="text" id="commentInput" placeholder="Напишите комментарий..." style="width:70%;"><button id="sendComment">Отправить</button></div>
+                </div>
+            </div>
+        `;
+        const refresh = () => {
+            const updated = getVideosMeta().find(v => v.id === videoId);
+            if (updated) document.getElementById('likeBtn').innerHTML = `👍 ${updated.likes || 0}`;
+            const commentsDiv = document.getElementById('commentsList');
+            const comments = updated?.comments || [];
+            commentsDiv.innerHTML = comments.map(c => `<div class="comment-item"><b>${escapeHtml(c.nick)}</b>: ${escapeHtml(c.text)}</div>`).join('') || '<p>Нет комментариев</p>';
+        };
+        refresh();
+        document.getElementById('likeBtn')?.addEventListener('click', () => { toggleLike(videoId); refresh(); });
+        document.getElementById('subscribeBtn')?.addEventListener('click', () => { toggleSubscribe(video.authorId); navigateTo('watch', videoId); });
+        document.getElementById('sendComment')?.addEventListener('click', () => {
+            const inp = document.getElementById('commentInput');
+            if (inp.value.trim()) { addComment(videoId, inp.value); inp.value = ''; refresh(); }
+        });
+        document.getElementById('playlistSelect')?.addEventListener('change', (e) => {
+            if (e.target.value) { addToPlaylist(e.target.value, videoId); alert(`Добавлено в "${e.target.value}"`); e.target.value = ""; }
+        });
+        let videos = getVideosMeta();
+        const idx = videos.findIndex(v => v.id === videoId);
+        if (idx !== -1) { videos[idx].views++; saveVideosMeta(videos); }
+    }
+
+    async function renderShorts() {
+        const shorts = getVideosMeta().filter(v => v.isShort);
+        const content = document.getElementById('contentArea');
+        content.innerHTML = `<h2 style="margin-bottom:16px;">Shorts</h2><div class="shorts-grid" id="shortsGrid"></div>`;
+        const grid = document.getElementById('shortsGrid');
+        if (shorts.length === 0) { grid.innerHTML = '<p>Нет коротких видео.</p>'; return; }
+        for (let v of shorts) {
+            const src = v.hasBlob ? await getVideoSrc(v) : (v.directUrl || null);
+            const card = document.createElement('div');
+            card.className = 'short-card';
+            if (src) card.innerHTML = `<video controls preload="metadata" src="${src}"></video><div style="padding:8px;">${escapeHtml(v.title)}</div>`;
+            else card.innerHTML = `<div style="background:#222; aspect-ratio:9/16;"></div><div>${escapeHtml(v.title)}</div>`;
+            card.addEventListener('click', () => navigateTo('watch', v.id));
+            grid.appendChild(card);
+        }
+    }
+
+    function renderPlaylistsManager() {
+        const playlists = getUserPlaylists();
+        const content = document.getElementById('contentArea');
+        content.innerHTML = `<div class="playlists-manager"><h2>Мои плейлисты</h2><div class="create-playlist-form"><input id="newPlName" placeholder="Название"><button id="createPlBtn">Создать</button></div><div id="plList"></div></div>`;
+        const listDiv = document.getElementById('plList');
+        const render = () => {
+            const updated = getUserPlaylists();
+            listDiv.innerHTML = Object.entries(updated).map(([name, ids]) => `<div class="playlist-item"><div><strong>${escapeHtml(name)}</strong> (${ids.length})</div><button class="viewPl" data-name="${name}">Открыть</button><button class="delPl" data-name="${name}">Удалить</button></div>`).join('');
+            document.querySelectorAll('.viewPl').forEach(btn => btn.addEventListener('click', () => viewPlaylist(btn.dataset.name)));
+            document.querySelectorAll('.delPl').forEach(btn => btn.addEventListener('click', () => { const pl = getUserPlaylists(); delete pl[btn.dataset.name]; saveUserPlaylists(pl); renderPlaylistsManager(); }));
+        };
+        render();
+        document.getElementById('createPlBtn').onclick = () => { const name = document.getElementById('newPlName').value.trim(); if(name && createPlaylist(name)) renderPlaylistsManager(); else alert('Ошибка'); };
+    }
+    function viewPlaylist(name) {
+        const ids = getUserPlaylists()[name] || [];
+        const videos = getVideosMeta().filter(v => ids.includes(v.id));
+        const content = document.getElementById('contentArea');
+        content.innerHTML = `<h2>Плейлист: ${escapeHtml(name)}</h2><div class="videos-grid" id="playlistGrid"></div><button id="backBtn">Назад</button>`;
+        const grid = document.getElementById('playlistGrid');
+        if (videos.length === 0) grid.innerHTML = '<p>Пусто</p>';
+        videos.forEach(v => {
+            const card = document.createElement('div');
+            card.className = 'video-card';
+            card.innerHTML = `<div class="thumbnail"><div style="background:#FF6B20; height:100%;">🎬</div></div><div class="video-meta">${escapeHtml(v.title)}</div>`;
+            card.addEventListener('click', () => navigateTo('watch', v.id));
+            grid.appendChild(card);
+        });
+        document.getElementById('backBtn').onclick = () => renderPlaylistsManager();
+    }
+    function renderLive() { document.getElementById('contentArea').innerHTML = `<div style="text-align:center; padding:60px;"><h2>Прямые эфиры</h2><p>Скоро</p></div>`; }
+    
+    function renderProfile() {
+        const user = getCurrentUser();
+        const myVideos = getVideosMeta().filter(v => v.authorId === user.username);
+        const content = document.getElementById('contentArea');
+        const avatarStyle = user.avatar ? `background-image:url('${user.avatar}'); background-size:cover;` : `background-color:#FF6B00;`;
+        content.innerHTML = `
+            <div class="profile-container">
+                <div style="display:flex; gap:20px; align-items:center;">
+                    <div class="user-avatar" style="width:80px; height:80px; ${avatarStyle}">${!user.avatar ? user.nickname[0] : ''}</div>
+                    <div>
+                        <h2>${escapeHtml(user.nickname)}</h2>
+                        <p>@${user.username}</p>
+                        <p>${escapeHtml(user.bio)}</p>
+                        <button id="editBioBtn">Редактировать био</button>
+                        <div class="avatar-upload"><input type="file" id="avatarUpload" accept="image/*"><button id="uploadAvatarBtn">Сменить фото</button></div>
+                    </div>
+                </div>
+                <h3>Мои видео (${myVideos.length})</h3>
+                <div id="myVideosList"></div>
+            </div>
+        `;
+        const listDiv = document.getElementById('myVideosList');
+        myVideos.forEach(v => {
+            const div = document.createElement('div');
+            div.style.cssText = "background:#1a1a1a; margin:8px 0; padding:8px; border-radius:20px";
+            div.innerHTML = `<b>${escapeHtml(v.title)}</b> (${v.views} просмотров) <button class="delMyVideo" data-id="${v.id}">Удалить</button>`;
+            div.querySelector('.delMyVideo').addEventListener('click', async () => { await deleteVideo(v.id); renderProfile(); });
+            listDiv.appendChild(div);
+        });
+        document.getElementById('editBioBtn').onclick = () => { const bio = prompt('Новое био:', user.bio); if(bio) { let users = getUsers(); const idx = users.findIndex(u => u.username === user.username); users[idx].bio = bio; saveUsers(users); renderProfile(); } };
+        document.getElementById('uploadAvatarBtn').onclick = () => { const file = document.getElementById('avatarUpload').files[0]; if(file) updateUserAvatar(file); else alert('Выберите файл'); };
+    }
+    async function updateUserAvatar(file) {
+        const user = getCurrentUser();
+        if (!user) return;
+        const base64 = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.readAsDataURL(file);
+        });
+        let users = getUsers();
+        const idx = users.findIndex(u => u.username === user.username);
+        if (idx !== -1) {
+            users[idx].avatar = base64;
+            saveUsers(users);
+            setCurrentUser(user.username);
+            location.reload();
+        }
+    }
+    function renderUpload() {
+        const content = document.getElementById('contentArea');
+        content.innerHTML = `
+            <div class="upload-form">
+                <h3>Загрузить видео</h3>
+                <label>Название</label><input id="videoTitle" placeholder="Название">
+                <label>Описание</label><textarea id="videoDesc" rows="2"></textarea>
+                <label>Тема</label><select id="videoTopic"><option>Развлечения</option><option>Игры</option><option>Музыка</option></select>
+                <label>Тип</label><select id="videoType"><option value="false">Обычное</option><option value="true">Shorts</option></select>
+                <label>Видеофайл (до 100 МБ) <span style="color:#FF8C00;">или ссылка на прямой MP4</span></label>
+                <input type="file" id="videoFile" accept="video/*">
+                <input type="text" id="videoUrl" placeholder="https://example.com/video.mp4">
+                <label>Обложка (необязательно)</label><input type="file" id="thumbFile" accept="image/*">
+                <button id="doUpload">Опубликовать</button>
+                <div id="uploadMsg"></div>
+            </div>
+        `;
+        document.getElementById('doUpload').onclick = async () => {
+            const title = document.getElementById('videoTitle').value.trim();
+            if (!title) { alert("Введите название"); return; }
+            const desc = document.getElementById('videoDesc').value;
+            const topic = document.getElementById('videoTopic').value;
+            const isShort = document.getElementById('videoType').value === 'true';
+            const file = document.getElementById('videoFile').files[0];
+            const url = document.getElementById('videoUrl').value.trim();
+            const thumb = document.getElementById('thumbFile').files[0];
+            if (!file && !url) { alert("Укажите файл или ссылку"); return; }
+            try {
+                await uploadVideo({ title, description: desc, topic, isShort, videoFile: file, videoUrl: url, thumbnailFile: thumb });
+                alert("Видео опубликовано!");
+                navigateTo('home');
+            } catch(e) { alert("Ошибка: " + e.message); }
+        };
+    }
+    async function renderSearchResults(query) {
+        const results = searchVideos(query).filter(v => !v.isShort);
+        const content = document.getElementById('contentArea');
+        content.innerHTML = `<h2>Результаты: "${escapeHtml(query)}" (${results.length})</h2><div class="videos-grid" id="searchGrid"></div>`;
+        const grid = document.getElementById('searchGrid');
+        if (results.length === 0) grid.innerHTML = '<p>Ничего не найдено</p>';
+        for (let v of results) {
+            const card = document.createElement('div');
+            card.className = 'video-card';
+            card.innerHTML = `<div class="thumbnail"><div style="background:#FF6B20; height:100%;">🎬</div></div><div class="video-meta"><div class="video-title">${escapeHtml(v.title)}</div><div>${escapeHtml(v.authorNick)}</div></div>`;
+            card.addEventListener('click', () => navigateTo('watch', v.id));
+            grid.appendChild(card);
+        }
+    }
+
+    function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+
+    // Инициализация
+    window.addEventListener('resize', () => { if (getCurrentUser()) applyMobileMode(); });
+    async function start() {
+        await openIndexedDB();
+        await initBaseVideos();
+        rebuildSearchIndex();
+        const user = getCurrentUser();
+        if (!user) {
+            // Скрываем всё, что может мешать
+            document.getElementById('header').style.display = 'none';
+            document.getElementById('sidebar').style.display = 'none';
+            document.getElementById('mobileBottomBar').style.display = 'none';
+            document.getElementById('contentArea').innerHTML = `
+                <div class="auth-container">
+                    <div class="logo">BEARTYB</div>
+                    <p style="margin: 8px 0;">Войдите по уникальному нику</p>
+                    <input type="text" id="authUsername" placeholder="Например: ivan" autocomplete="off">
+                    <button id="authEnterBtn">Войти / Создать</button>
+                    <div id="authError" class="error-msg"></div>
+                </div>
+            `;
+            const inputEl = document.getElementById('authUsername');
+            const btn = document.getElementById('authEnterBtn');
+            const errorDiv = document.getElementById('authError');
+            const doAuth = () => {
+                const username = inputEl.value.trim();
+                if (!username) {
+                    if (errorDiv) errorDiv.innerText = 'Введите ник';
+                    return;
+                }
+                const newUser = loginOrCreateUser(username);
+                if (newUser) {
+                    location.reload();
+                } else {
+                    if (errorDiv) errorDiv.innerText = 'Ошибка, попробуйте другой ник';
+                }
+            };
+            btn.addEventListener('click', doAuth);
+            inputEl.addEventListener('keypress', (e) => { if(e.key === 'Enter') doAuth(); });
+            // Мобильная адаптация: увеличиваем отступы автоматически через CSS
+            return;
+        }
+        // Пользователь есть — показываем интерфейс
+        document.getElementById('header').style.display = 'flex';
+        const avatarStyle = user.avatar ? `background-image:url('${user.avatar}'); background-size:cover;` : `background-color:#FF6B00;`;
+        document.getElementById('avatarBtn').setAttribute('style', avatarStyle);
+        document.getElementById('avatarBtn').innerText = user.avatar ? '' : (user.nickname.charAt(0));
+        document.getElementById('headerNick').innerText = user.nickname;
+        document.getElementById('logoutBtn').onclick = () => { setCurrentUser(null); location.reload(); };
+        applyMobileMode();
+        renderSidebarAndMobileNav();
+        await navigateTo('home');
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const handleSearch = async () => {
+            const query = searchInput.value.trim();
+            if (query.toLowerCase() === "телефон режим") {
+                const newMode = !isMobileMode;
+                applyMobileMode(newMode);
+                searchInput.value = '';
+                return;
+            }
+            lastSearchQuery = query;
+            if (query) await renderSearchResults(query);
+            else await navigateTo('home');
+        };
+        searchBtn.addEventListener('click', handleSearch);
+        searchInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') handleSearch(); });
+    }
+    start();
+</script>
+</body>
+</html>
